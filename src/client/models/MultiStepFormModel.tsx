@@ -8,14 +8,11 @@ import {
   DndProvider,
   DragHandler,
   Droppable,
-  tExpr,
   FlowModelRenderer,
   MemoFlowModelRenderer,
   MultiRecordResource,
-  SingleRecordResource,
-  FlowModelContext,
 } from '@nocobase/flow-engine';
-import { Pagination, Space, Steps, Button, App } from 'antd';
+import { Pagination, Space, Steps, Button, App, Input, Modal } from 'antd';
 import { css } from '@emotion/css';
 import React, { useState } from 'react';
 import { tExpr as localTExpr } from '../locale';
@@ -76,7 +73,12 @@ export class MultiStepCreateFormModel extends CreateFormModel {
 
     // We get all grid submodels. We assume they are named step_0, step_1, etc.
     const stepModels = Object.entries(this.subModels)
-      .filter(([key, model]) => model instanceof FormGridModel)
+      .filter(([key, model]) => {
+        if (!(model instanceof FormGridModel)) return false;
+        if (isConfigMode) return true;
+        const items = model.subModels.items as any;
+        return items && items.length > 0;
+      })
       .sort(([keyA, modelA], [keyB, modelB]) => {
         // Try to sort by some index if possible, otherwise by key
         return keyA.localeCompare(keyB);
@@ -84,27 +86,43 @@ export class MultiStepCreateFormModel extends CreateFormModel {
       .map(([key, model]) => model);
 
     const [currentStep, setCurrentStep] = useState(0);
-    const { message } = App.useApp();
     const stepsCount = stepModels.length;
 
     const nextStep = async () => {
-      try {
-        await this.form.validateFields();
-        setCurrentStep(currentStep === stepsCount - 1 ? currentStep : currentStep + 1);
-      } catch (e) {
-        console.error(e);
-        message.warning(e?.errorFields?.[0]?.errors?.[0] || 'Validation error');
-      }
+      await this.form.validateFields();
+      setCurrentStep(currentStep === stepsCount - 1 ? currentStep : currentStep + 1);
     };
 
     const previousStep = async () => {
       setCurrentStep(currentStep === 0 ? 0 : currentStep - 1);
     };
-
     // Prepare items for Ant Design Steps component
     const stepItems = stepModels.map((model, index) => {
+      const title = (model as any)._options.title || `Step ${index + 1}`;
       return {
-        title: (model as any).title || `Step ${index + 1}`
+        title: isConfigMode ? (
+          <Input
+            key={model.uid}
+            defaultValue={title}
+            variant="borderless"
+            style={{ padding: 0, margin: 0, backgroundColor: 'transparent', textAlign: 'center', minWidth: 60 }}
+            onBlur={(e) => {
+              if (title !== e.target.value) {
+                (model as any)._options.title = e.target.value;
+                (model as any).setTitle(e.target.value);
+                (model as any).save();
+              }
+            }}
+            onPressEnter={(e: any) => {
+              if (title !== e.target.value) {
+                (model as any)._options.title = e.target.value;
+                (model as any).setTitle(e.target.value);
+                (model as any).save();
+              }
+              e.target.blur();
+            }}
+          />
+        ) : title
       };
     });
 
@@ -112,12 +130,11 @@ export class MultiStepCreateFormModel extends CreateFormModel {
 
     const actionsContent = (
       <Space wrap>
-        <Button
-          disabled={currentStep === 0}
+        {currentStep > 0 && <Button
           onClick={previousStep}
         >
           {this.translate('Previous')}
-        </Button>
+        </Button>}
         {currentStep < stepsCount - 1 && (
           <Button type="primary" onClick={nextStep}>
             {this.translate('Next')}
@@ -165,16 +182,29 @@ export class MultiStepCreateFormModel extends CreateFormModel {
               className={stepsClassName}
               onChange={isConfigMode ? setCurrentStep : undefined}
             />
-            {isConfigMode && (
-              <div style={{ padding: 16 }}>
-                <Button onClick={() => {
-                  const nextIndex = stepsCount;
-                  this._createSubModels({
-                    [`step_${nextIndex}`]: {
-                      use: 'FormGridModel',
-                      title: `Step ${nextIndex + 1}`
+            {isConfigMode && activeGridModel && (
+              <div style={{ padding: '0 16px 16px', display: 'flex', gap: 16, alignItems: 'center' }}>
+
+                <Button danger onClick={() => {
+                  Modal.confirm({
+                    title: this.translate('Delete Step'),
+                    content: this.translate('Are you sure you want to delete this step?'),
+                    onOk: async () => {
+                      await (activeGridModel as any).destroy();
+                      if (currentStep > 0) setCurrentStep(currentStep - 1);
                     }
                   });
+                }}>
+                  {this.translate('Delete Step')}
+                </Button>
+                <Button onClick={async () => {
+                  const nextIndex = stepsCount;
+                  const newGrid = this.setSubModel(`step_${nextIndex}`, {
+                    use: 'FormGridModel',
+                    title: `Step ${nextIndex + 1}`
+                  });
+                  await newGrid.save();
+                  setCurrentStep(nextIndex);
                 }}>
                   + Add Step
                 </Button>
@@ -206,9 +236,6 @@ MultiStepCreateFormModel.define({
   },
   sort: 351, // After CreateFormModel (350)
 });
-
-
-
 
 export class MultiStepEditFormModel extends EditFormModel {
   constructor(options: any) {
@@ -245,24 +272,23 @@ export class MultiStepEditFormModel extends EditFormModel {
     const { heightMode, height } = this.decoratorProps;
 
     const stepModels = Object.entries(this.subModels)
-      .filter(([key, model]) => model instanceof FormGridModel)
+      .filter(([key, model]) => {
+        if (!(model instanceof FormGridModel)) return false;
+        if (isConfigMode) return true;
+        const items = model.subModels.items as any;
+        return items && items.length > 0;
+      })
       .sort(([keyA, modelA], [keyB, modelB]) => {
         return keyA.localeCompare(keyB);
       })
       .map(([key, model]) => model);
 
     const [currentStep, setCurrentStep] = useState(0);
-    const { message } = App.useApp();
     const stepsCount = stepModels.length;
 
     const nextStep = async () => {
-      try {
-        await this.form.validateFields();
-        setCurrentStep(currentStep === stepsCount - 1 ? currentStep : currentStep + 1);
-      } catch (e) {
-        console.error(e);
-        message.warning(e?.errorFields?.[0]?.errors?.[0] || 'Validation error');
-      }
+      await this.form.validateFields();
+      setCurrentStep(currentStep === stepsCount - 1 ? currentStep : currentStep + 1);
     };
 
     const previousStep = async () => {
@@ -270,8 +296,31 @@ export class MultiStepEditFormModel extends EditFormModel {
     };
 
     const stepItems = stepModels.map((model, index) => {
+      const title = (model as any)._options.title || `Step ${index + 1}`;
       return {
-        title: (model as any).title || `Step ${index + 1}`
+        title: isConfigMode ? (
+          <Input
+            key={model.uid}
+            defaultValue={title}
+            variant="borderless"
+            style={{ padding: 0, margin: 0, backgroundColor: 'transparent', textAlign: 'center', minWidth: 60 }}
+            onBlur={(e) => {
+              if (title !== e.target.value) {
+                (model as any)._options.title = e.target.value;
+                (model as any).setTitle(e.target.value);
+                (model as any).save();
+              }
+            }}
+            onPressEnter={(e: any) => {
+              if (title !== e.target.value) {
+                (model as any)._options.title = e.target.value;
+                (model as any).setTitle(e.target.value);
+                (model as any).save();
+              }
+              e.target.blur();
+            }}
+          />
+        ) : title
       };
     });
 
@@ -310,12 +359,11 @@ export class MultiStepEditFormModel extends EditFormModel {
     const actionsContent = (
       <div style={disableRuntimeActions ? { pointerEvents: 'none', opacity: 0.45 } : undefined}>
         <Space wrap>
-          <Button
-            disabled={currentStep === 0}
+          {currentStep > 0 && <Button
             onClick={previousStep}
           >
             {this.translate('Previous')}
-          </Button>
+          </Button>}
           {currentStep < stepsCount - 1 && (
             <Button type="primary" onClick={nextStep}>
               {this.translate('Next')}
@@ -363,16 +411,28 @@ export class MultiStepEditFormModel extends EditFormModel {
               className={stepsClassName}
               onChange={isConfigMode ? setCurrentStep : undefined}
             />
-            {isConfigMode && (
-              <div style={{ padding: 16 }}>
-                <Button onClick={() => {
-                  const nextIndex = stepsCount;
-                  this._createSubModels({
-                    [`step_${nextIndex}`]: {
-                      use: 'FormGridModel',
-                      title: `Step ${nextIndex + 1}`
+            {isConfigMode && activeGridModel && (
+              <div style={{ padding: '0 16px 16px', display: 'flex', gap: 16, alignItems: 'center' }}>
+                <Button danger onClick={() => {
+                  Modal.confirm({
+                    title: this.translate('Delete Step'),
+                    content: this.translate('Are you sure you want to delete this step?'),
+                    onOk: async () => {
+                      await (activeGridModel as any).destroy();
+                      if (currentStep > 0) setCurrentStep(currentStep - 1);
                     }
                   });
+                }}>
+                  {this.translate('Delete Step')}
+                </Button>
+                <Button onClick={async () => {
+                  const nextIndex = stepsCount;
+                  const newGrid = this.setSubModel(`step_${nextIndex}`, {
+                    use: 'FormGridModel',
+                    title: `Step ${nextIndex + 1}`
+                  });
+                  await newGrid.save();
+                  setCurrentStep(nextIndex);
                 }}>
                   + Add Step
                 </Button>
