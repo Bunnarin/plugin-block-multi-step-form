@@ -1,0 +1,409 @@
+import {
+  CreateFormModel,
+  EditFormModel,
+  FormBlockContent,
+  FormGridModel,
+} from '@nocobase/client';
+import {
+  DndProvider,
+  DragHandler,
+  Droppable,
+  tExpr,
+  FlowModelRenderer,
+  MemoFlowModelRenderer,
+  MultiRecordResource,
+  SingleRecordResource,
+  FlowModelContext,
+} from '@nocobase/flow-engine';
+import { Pagination, Space, Steps, Button, App } from 'antd';
+import { css } from '@emotion/css';
+import React, { useState } from 'react';
+import { tExpr as localTExpr } from '../locale';
+
+// Shared styles for the Steps component
+const stepsClassName = css`
+  width: auto;
+  flex-grow: 1;
+  padding: 16px;
+  > .ant-steps-item {
+    padding: 12px 0;
+    flex-shrink: 0;
+    flex: 1;
+  }
+`;
+
+// Shared action flow settings
+const actionFlowSettings = { showBackground: false, showBorder: false, toolbarPosition: 'above' as const };
+const actionExtraToolbarItems = [
+  {
+    key: 'drag-handler',
+    component: DragHandler,
+    sort: 1,
+  },
+];
+
+export class MultiStepCreateFormModel extends CreateFormModel {
+  constructor(options: any) {
+    super(options);
+
+    // Compatibility for existing blocks created before step_0 was renamed to grid
+    if ((this.subModels as any).step_0 && !this.subModels.grid) {
+      this.subModels.grid = (this.subModels as any).step_0;
+    }
+
+    // Intercept findSubModel to broadcast layout changes to all steps
+    if (this.subModels.grid) {
+      const originalFindSubModel = this.subModels.grid.findSubModel.bind(this.subModels.grid);
+      this.subModels.grid.findSubModel = (uid: string | ((m: any) => boolean), callback?: any) => {
+        if (uid === 'items' && typeof callback === 'function') {
+          const grids = Object.values(this.subModels).filter((m) => m instanceof FormGridModel);
+          let foundAny = false;
+          grids.forEach((g: any) => {
+            const result = g.findSubModel(uid, callback);
+            if (result) foundAny = true;
+          });
+          return foundAny ? true : undefined;
+        }
+        return originalFindSubModel(uid, callback);
+      };
+    }
+  }
+
+  renderComponent() {
+    const { colon, labelAlign, labelWidth, labelWrap, layout } = this.props;
+    const isConfigMode = !!this.context.flowSettingsEnabled;
+    const { heightMode, height } = this.decoratorProps;
+
+    // We get all grid submodels. We assume they are named step_0, step_1, etc.
+    const stepModels = Object.entries(this.subModels)
+      .filter(([key, model]) => model instanceof FormGridModel)
+      .sort(([keyA, modelA], [keyB, modelB]) => {
+        // Try to sort by some index if possible, otherwise by key
+        return keyA.localeCompare(keyB);
+      })
+      .map(([key, model]) => model);
+
+    const [currentStep, setCurrentStep] = useState(0);
+    const { message } = App.useApp();
+    const stepsCount = stepModels.length;
+
+    const nextStep = async () => {
+      try {
+        await this.form.validateFields();
+        setCurrentStep(currentStep === stepsCount - 1 ? currentStep : currentStep + 1);
+      } catch (e) {
+        console.error(e);
+        message.warning(e?.errorFields?.[0]?.errors?.[0] || 'Validation error');
+      }
+    };
+
+    const previousStep = async () => {
+      setCurrentStep(currentStep === 0 ? 0 : currentStep - 1);
+    };
+
+    // Prepare items for Ant Design Steps component
+    const stepItems = stepModels.map((model, index) => {
+      return {
+        title: (model as any).title || `Step ${index + 1}`
+      };
+    });
+
+    const activeGridModel = stepModels[currentStep];
+
+    const actionsContent = (
+      <Space wrap>
+        <Button
+          disabled={currentStep === 0}
+          onClick={previousStep}
+        >
+          {this.translate('Previous')}
+        </Button>
+        {currentStep < stepsCount - 1 && (
+          <Button type="primary" onClick={nextStep}>
+            {this.translate('Next')}
+          </Button>
+        )}
+
+        {/* Render standard configured actions (e.g. Submit) only on the last step, or if in config mode */}
+        {(currentStep === stepsCount - 1 || isConfigMode) && (
+          <DndProvider>
+            <Space wrap>
+              {this.mapSubModels('actions', (action) => {
+                if (action.hidden && !isConfigMode) {
+                  return;
+                }
+                return (
+                  <Droppable model={action} key={action.uid}>
+                    <MemoFlowModelRenderer
+                      key={action.uid}
+                      model={action}
+                      showFlowSettings={this.context.flowSettingsEnabled ? actionFlowSettings : false}
+                      extraToolbarItems={actionExtraToolbarItems}
+                    />
+                  </Droppable>
+                );
+              })}
+              {this.renderConfigureActions()}
+            </Space>
+          </DndProvider>
+        )}
+      </Space>
+    );
+
+    return (
+      <FormBlockContent
+        model={this}
+        gridModel={activeGridModel as any}
+        layoutProps={{ colon, labelAlign, labelWidth, labelWrap, layout }}
+        heightMode={heightMode}
+        height={height}
+        grid={
+          <div>
+            <Steps
+              current={currentStep}
+              items={stepItems}
+              className={stepsClassName}
+              onChange={isConfigMode ? setCurrentStep : undefined}
+            />
+            {isConfigMode && (
+              <div style={{ padding: 16 }}>
+                <Button onClick={() => {
+                  const nextIndex = stepsCount;
+                  this._createSubModels({
+                    [`step_${nextIndex}`]: {
+                      use: 'FormGridModel',
+                      title: `Step ${nextIndex + 1}`
+                    }
+                  });
+                }}>
+                  + Add Step
+                </Button>
+              </div>
+            )}
+            {activeGridModel && (
+              <FlowModelRenderer model={activeGridModel as any} showFlowSettings={false} />
+            )}
+          </div>
+        }
+        actions={actionsContent}
+      />
+    );
+  }
+}
+
+MultiStepCreateFormModel.define({
+  label: localTExpr('Multi-step form (Add new)'),
+  searchable: true,
+  searchPlaceholder: localTExpr('Search'),
+  createModelOptions: {
+    use: 'MultiStepCreateFormModel',
+    subModels: {
+      grid: {
+        use: 'FormGridModel',
+        title: 'Step 1'
+      },
+    },
+  },
+  sort: 351, // After CreateFormModel (350)
+});
+
+
+
+
+export class MultiStepEditFormModel extends EditFormModel {
+  constructor(options: any) {
+    super(options);
+
+    // Compatibility for existing blocks created before step_0 was renamed to grid
+    if ((this.subModels as any).step_0 && !this.subModels.grid) {
+      this.subModels.grid = (this.subModels as any).step_0;
+    }
+
+    // Intercept findSubModel to broadcast layout changes to all steps
+    if (this.subModels.grid) {
+      const originalFindSubModel = this.subModels.grid.findSubModel.bind(this.subModels.grid);
+      this.subModels.grid.findSubModel = (uid: string | ((m: any) => boolean), callback?: any) => {
+        if (uid === 'items' && typeof callback === 'function') {
+          const grids = Object.values(this.subModels).filter((m) => m instanceof FormGridModel);
+          let foundAny = false;
+          grids.forEach((g: any) => {
+            const result = g.findSubModel(uid, callback);
+            if (result) foundAny = true;
+          });
+          return foundAny ? true : undefined;
+        }
+        return originalFindSubModel(uid, callback);
+      };
+    }
+  }
+
+  renderComponent() {
+    const { colon, labelAlign, labelWidth, labelWrap, layout } = this.props;
+    const isConfigMode = !!this.context.flowSettingsEnabled;
+    const hasAvailableData = this.hasAvailableData();
+    const disableRuntimeActions = !isConfigMode && !hasAvailableData;
+    const { heightMode, height } = this.decoratorProps;
+
+    const stepModels = Object.entries(this.subModels)
+      .filter(([key, model]) => model instanceof FormGridModel)
+      .sort(([keyA, modelA], [keyB, modelB]) => {
+        return keyA.localeCompare(keyB);
+      })
+      .map(([key, model]) => model);
+
+    const [currentStep, setCurrentStep] = useState(0);
+    const { message } = App.useApp();
+    const stepsCount = stepModels.length;
+
+    const nextStep = async () => {
+      try {
+        await this.form.validateFields();
+        setCurrentStep(currentStep === stepsCount - 1 ? currentStep : currentStep + 1);
+      } catch (e) {
+        console.error(e);
+        message.warning(e?.errorFields?.[0]?.errors?.[0] || 'Validation error');
+      }
+    };
+
+    const previousStep = async () => {
+      setCurrentStep(currentStep === 0 ? 0 : currentStep - 1);
+    };
+
+    const stepItems = stepModels.map((model, index) => {
+      return {
+        title: (model as any).title || `Step ${index + 1}`
+      };
+    });
+
+    const activeGridModel = stepModels[currentStep];
+
+    const footer =
+      !this.resource.loading && !hasAvailableData ? (
+        <div
+          style={{
+            textAlign: 'center',
+            marginTop: 16,
+            color: this.context?.themeToken?.colorTextDescription,
+          }}
+        >
+          {this.translate('No available data currently')}
+        </div>
+      ) : this.isMultiRecordResource() && this.resource.getMeta('count') > 1 ? (
+        <div
+          style={{
+            textAlign: 'center',
+            marginTop: 16,
+          }}
+        >
+          <Pagination
+            simple
+            pageSize={1}
+            showSizeChanger={false}
+            defaultCurrent={(this.resource as MultiRecordResource).getPage()}
+            total={(this.resource as MultiRecordResource).getTotalPage()}
+            onChange={this.handlePageChange}
+            style={{ display: 'inline-block' }}
+          />
+        </div>
+      ) : null;
+
+    const actionsContent = (
+      <div style={disableRuntimeActions ? { pointerEvents: 'none', opacity: 0.45 } : undefined}>
+        <Space wrap>
+          <Button
+            disabled={currentStep === 0}
+            onClick={previousStep}
+          >
+            {this.translate('Previous')}
+          </Button>
+          {currentStep < stepsCount - 1 && (
+            <Button type="primary" onClick={nextStep}>
+              {this.translate('Next')}
+            </Button>
+          )}
+
+          {(currentStep === stepsCount - 1 || isConfigMode) && (
+            <DndProvider>
+              <Space wrap>
+                {this.mapSubModels('actions', (action) => {
+                  if (action.hidden && !isConfigMode) {
+                    return;
+                  }
+                  return (
+                    <Droppable model={action} key={action.uid}>
+                      <MemoFlowModelRenderer
+                        key={action.uid}
+                        model={action}
+                        showFlowSettings={this.context.flowSettingsEnabled ? actionFlowSettings : false}
+                        extraToolbarItems={actionExtraToolbarItems}
+                      />
+                    </Droppable>
+                  );
+                })}
+                {this.renderConfigureActions()}
+              </Space>
+            </DndProvider>
+          )}
+        </Space>
+      </div>
+    );
+
+    return (
+      <FormBlockContent
+        model={this}
+        gridModel={activeGridModel as any}
+        layoutProps={{ colon, labelAlign, labelWidth, labelWrap, layout }}
+        heightMode={heightMode}
+        height={height}
+        grid={
+          <div>
+            <Steps
+              current={currentStep}
+              items={stepItems}
+              className={stepsClassName}
+              onChange={isConfigMode ? setCurrentStep : undefined}
+            />
+            {isConfigMode && (
+              <div style={{ padding: 16 }}>
+                <Button onClick={() => {
+                  const nextIndex = stepsCount;
+                  this._createSubModels({
+                    [`step_${nextIndex}`]: {
+                      use: 'FormGridModel',
+                      title: `Step ${nextIndex + 1}`
+                    }
+                  });
+                }}>
+                  + Add Step
+                </Button>
+              </div>
+            )}
+            {activeGridModel && (
+              <FlowModelRenderer model={activeGridModel as any} showFlowSettings={false} />
+            )}
+          </div>
+        }
+        actions={actionsContent}
+        footer={footer}
+      />
+    );
+  }
+}
+
+MultiStepEditFormModel.define({
+  label: localTExpr('Multi-step form (Edit)'),
+  searchable: true,
+  searchPlaceholder: localTExpr('Search'),
+  createModelOptions: {
+    use: 'MultiStepEditFormModel',
+    subModels: {
+      grid: {
+        use: 'FormGridModel',
+        title: 'Step 1'
+      },
+    },
+  },
+  sort: 341, // After EditFormModel (340)
+});
+
+

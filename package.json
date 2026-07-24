@@ -1,0 +1,31 @@
+{
+  "name": "@bunnarin/plugin-block-multi-step-form",
+  "version": "2.0.61",
+  "main": "dist/server/index.js",
+  "displayName": "Block: Multi-step form",
+  "displayName.zh-CN": "区块：分步表单",
+  "description": "Break the form with many fields into multiple steps to ease the burden on users.",
+  "description.zh-CN": "将包含很多字段的表单分成多个步骤填写，以减轻用户的负担。",
+  "dependencies": {},
+  "peerDependencies": {
+    "@nocobase/client": "2.x",
+    "@nocobase/server": "2.x",
+    "@nocobase/test": "2.x"
+  },
+  "nocobase": {
+    "supportedVersions": [
+      "2.x"
+    ],
+    "editionLevel": 0
+  },
+  "keywords": [
+    "Blocks"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bunnarin/plugin-block-multi-step-form.git"
+  }
+}
