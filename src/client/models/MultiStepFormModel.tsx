@@ -102,7 +102,7 @@ export class MultiStepCreateFormModel extends CreateFormModel {
       return {
         title: isConfigMode ? (
           <Input
-            key={model.uid}
+            key={(model as any).uid}
             defaultValue={title}
             variant="borderless"
             style={{ padding: 0, margin: 0, backgroundColor: 'transparent', textAlign: 'center', minWidth: 60 }}
@@ -300,7 +300,7 @@ export class MultiStepEditFormModel extends EditFormModel {
       return {
         title: isConfigMode ? (
           <Input
-            key={model.uid}
+            key={(model as any).uid}
             defaultValue={title}
             variant="borderless"
             style={{ padding: 0, margin: 0, backgroundColor: 'transparent', textAlign: 'center', minWidth: 60 }}
