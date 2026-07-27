@@ -1,7 +1,7 @@
+import { FormBlockContent } from '@nocobase/client-v2';
 import {
   CreateFormModel,
   EditFormModel,
-  FormBlockContent,
   FormGridModel,
 } from '@nocobase/client';
 import {
@@ -12,7 +12,7 @@ import {
   MemoFlowModelRenderer,
   MultiRecordResource,
 } from '@nocobase/flow-engine';
-import { Pagination, Space, Steps, Button, App, Input, Modal } from 'antd';
+import { Pagination, Space, Steps, Button, Input, Modal } from 'antd';
 import { css } from '@emotion/css';
 import React, { useState } from 'react';
 import { tExpr as localTExpr } from '../locale';
@@ -74,7 +74,8 @@ export class MultiStepCreateFormModel extends CreateFormModel {
     // We get all grid submodels. We assume they are named step_0, step_1, etc.
     const stepModels = Object.entries(this.subModels)
       .filter(([key, model]) => {
-        if (!(model instanceof FormGridModel)) return false;
+        const isGrid = model instanceof FormGridModel;
+        if (!isGrid) return false;
         if (isConfigMode) return true;
         const items = model.subModels.items as any;
         return items && items.length > 0;
