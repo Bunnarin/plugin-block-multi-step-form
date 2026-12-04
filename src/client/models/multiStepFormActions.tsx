@@ -192,7 +192,7 @@ function createAllStepsActionWrapper(options: {
  * Registers form-level action overrides on a multi-step form model class so field state linkage,
  * field assignment, and form field value settings see fields across all steps.
  */
-export function registerMultiStepFormActions(ModelClass: typeof FlowModel): void {
+export function registerMultiStepFormActions(ModelClass: Pick<typeof FlowModel, 'registerAction'>): void {
   ModelClass.registerAction(
     createAllStepsActionWrapper({
       actionName: 'linkageSetFieldProps',

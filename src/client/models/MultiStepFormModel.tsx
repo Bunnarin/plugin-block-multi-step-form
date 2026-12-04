@@ -1,9 +1,5 @@
 import { FormBlockContent } from '@nocobase/client-v2';
-import {
-  CreateFormModel,
-  EditFormModel,
-  FormGridModel,
-} from '@nocobase/client';
+import { CreateFormModel, EditFormModel, FormGridModel } from '@nocobase/client';
 import {
   DndProvider,
   DragHandler,
@@ -117,7 +113,9 @@ export class MultiStepCreateFormModel extends CreateFormModel {
               e.target.blur();
             }}
           />
-        ) : title
+        ) : (
+          title
+        ),
       };
     });
 
@@ -125,11 +123,7 @@ export class MultiStepCreateFormModel extends CreateFormModel {
 
     const actionsContent = (
       <Space wrap>
-        {currentStep > 0 && <Button
-          onClick={previousStep}
-        >
-          {this.translate('Previous')}
-        </Button>}
+        {currentStep > 0 && <Button onClick={previousStep}>{this.translate('Previous')}</Button>}
         {currentStep < stepsCount - 1 && (
           <Button type="primary" onClick={nextStep}>
             {this.translate('Next')}
@@ -179,35 +173,37 @@ export class MultiStepCreateFormModel extends CreateFormModel {
             />
             {isConfigMode && activeGridModel && (
               <div style={{ padding: '0 16px 16px', display: 'flex', gap: 16, alignItems: 'center' }}>
-
-                <Button danger onClick={() => {
-                  Modal.confirm({
-                    title: this.translate('Delete Step'),
-                    content: this.translate('Are you sure you want to delete this step?'),
-                    onOk: async () => {
-                      await (activeGridModel as any).destroy();
-                      if (currentStep > 0) setCurrentStep(currentStep - 1);
-                    }
-                  });
-                }}>
+                <Button
+                  danger
+                  onClick={() => {
+                    Modal.confirm({
+                      title: this.translate('Delete Step'),
+                      content: this.translate('Are you sure you want to delete this step?'),
+                      onOk: async () => {
+                        await (activeGridModel as any).destroy();
+                        if (currentStep > 0) setCurrentStep(currentStep - 1);
+                      },
+                    });
+                  }}
+                >
                   {this.translate('Delete Step')}
                 </Button>
-                <Button onClick={async () => {
-                  const nextIndex = stepsCount;
-                  const newGrid = this.setSubModel(`step_${nextIndex}`, {
-                    use: 'FormGridModel',
-                    title: `Step ${nextIndex + 1}`
-                  });
-                  await newGrid.save();
-                  setCurrentStep(nextIndex);
-                }}>
+                <Button
+                  onClick={async () => {
+                    const nextIndex = stepsCount;
+                    const newGrid = this.setSubModel(`step_${nextIndex}`, {
+                      use: 'FormGridModel',
+                      title: `Step ${nextIndex + 1}`,
+                    });
+                    await newGrid.save();
+                    setCurrentStep(nextIndex);
+                  }}
+                >
                   + Add Step
                 </Button>
               </div>
             )}
-            {activeGridModel && (
-              <FlowModelRenderer model={activeGridModel as any} showFlowSettings={false} />
-            )}
+            {activeGridModel && <FlowModelRenderer model={activeGridModel as any} showFlowSettings={false} />}
           </div>
         }
         actions={actionsContent}
@@ -225,7 +221,7 @@ MultiStepCreateFormModel.define({
     subModels: {
       grid: {
         use: 'FormGridModel',
-        title: 'Step 1'
+        title: 'Step 1',
       },
     },
   },
@@ -308,7 +304,9 @@ export class MultiStepEditFormModel extends EditFormModel {
               e.target.blur();
             }}
           />
-        ) : title
+        ) : (
+          title
+        ),
       };
     });
 
@@ -347,11 +345,7 @@ export class MultiStepEditFormModel extends EditFormModel {
     const actionsContent = (
       <div style={disableRuntimeActions ? { pointerEvents: 'none', opacity: 0.45 } : undefined}>
         <Space wrap>
-          {currentStep > 0 && <Button
-            onClick={previousStep}
-          >
-            {this.translate('Previous')}
-          </Button>}
+          {currentStep > 0 && <Button onClick={previousStep}>{this.translate('Previous')}</Button>}
           {currentStep < stepsCount - 1 && (
             <Button type="primary" onClick={nextStep}>
               {this.translate('Next')}
@@ -401,34 +395,37 @@ export class MultiStepEditFormModel extends EditFormModel {
             />
             {isConfigMode && activeGridModel && (
               <div style={{ padding: '0 16px 16px', display: 'flex', gap: 16, alignItems: 'center' }}>
-                <Button danger onClick={() => {
-                  Modal.confirm({
-                    title: this.translate('Delete Step'),
-                    content: this.translate('Are you sure you want to delete this step?'),
-                    onOk: async () => {
-                      await (activeGridModel as any).destroy();
-                      if (currentStep > 0) setCurrentStep(currentStep - 1);
-                    }
-                  });
-                }}>
+                <Button
+                  danger
+                  onClick={() => {
+                    Modal.confirm({
+                      title: this.translate('Delete Step'),
+                      content: this.translate('Are you sure you want to delete this step?'),
+                      onOk: async () => {
+                        await (activeGridModel as any).destroy();
+                        if (currentStep > 0) setCurrentStep(currentStep - 1);
+                      },
+                    });
+                  }}
+                >
                   {this.translate('Delete Step')}
                 </Button>
-                <Button onClick={async () => {
-                  const nextIndex = stepsCount;
-                  const newGrid = this.setSubModel(`step_${nextIndex}`, {
-                    use: 'FormGridModel',
-                    title: `Step ${nextIndex + 1}`
-                  });
-                  await newGrid.save();
-                  setCurrentStep(nextIndex);
-                }}>
+                <Button
+                  onClick={async () => {
+                    const nextIndex = stepsCount;
+                    const newGrid = this.setSubModel(`step_${nextIndex}`, {
+                      use: 'FormGridModel',
+                      title: `Step ${nextIndex + 1}`,
+                    });
+                    await newGrid.save();
+                    setCurrentStep(nextIndex);
+                  }}
+                >
                   + Add Step
                 </Button>
               </div>
             )}
-            {activeGridModel && (
-              <FlowModelRenderer model={activeGridModel as any} showFlowSettings={false} />
-            )}
+            {activeGridModel && <FlowModelRenderer model={activeGridModel as any} showFlowSettings={false} />}
           </div>
         }
         actions={actionsContent}
@@ -447,7 +444,7 @@ MultiStepEditFormModel.define({
     subModels: {
       grid: {
         use: 'FormGridModel',
-        title: 'Step 1'
+        title: 'Step 1',
       },
     },
   },
@@ -455,5 +452,3 @@ MultiStepEditFormModel.define({
 });
 
 registerMultiStepFormActions(MultiStepEditFormModel);
-
-

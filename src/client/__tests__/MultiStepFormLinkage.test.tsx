@@ -11,10 +11,7 @@ import { FlowEngine, FlowSettingsContextProvider } from '@nocobase/flow-engine';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  getAllStepGridItems,
-  getOrderedStepGrids,
-} from '../models/multiStepFormActions';
+import { getAllStepGridItems, getOrderedStepGrids } from '../models/multiStepFormActions';
 import { MultiStepCreateFormModel, MultiStepEditFormModel } from '../models/MultiStepFormModel';
 
 function createMultiStepFormEngine(useClass: 'MultiStepCreateFormModel' | 'MultiStepEditFormModel') {
@@ -108,12 +105,7 @@ describe('MultiStepFormModel linkage rules across steps', () => {
     const { formModel } = createMultiStepFormEngine('MultiStepCreateFormModel');
 
     const orderedGrids = getOrderedStepGrids(formModel);
-    expect(orderedGrids.map((g) => g.uid)).toEqual([
-      'step-grid-0',
-      'step-grid-1',
-      'step-grid-2',
-      'step-grid-10',
-    ]);
+    expect(orderedGrids.map((g) => g.uid)).toEqual(['step-grid-0', 'step-grid-1', 'step-grid-2', 'step-grid-10']);
 
     const allItems = getAllStepGridItems(formModel);
     expect(allItems.map((m) => m.uid)).toEqual([
