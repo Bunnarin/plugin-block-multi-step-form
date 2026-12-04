@@ -16,6 +16,11 @@ import { Pagination, Space, Steps, Button, Input, Modal } from 'antd';
 import { css } from '@emotion/css';
 import React, { useState } from 'react';
 import { tExpr as localTExpr } from '../locale';
+import {
+  getOrderedStepGrids,
+  registerMultiStepFormActions,
+  useReapplyLinkageOnStepChange,
+} from './multiStepFormActions';
 
 // Shared styles for the Steps component
 const stepsClassName = css`
@@ -71,22 +76,11 @@ export class MultiStepCreateFormModel extends CreateFormModel {
     const isConfigMode = !!this.context.flowSettingsEnabled;
     const { heightMode, height } = this.decoratorProps;
 
-    // We get all grid submodels. We assume they are named step_0, step_1, etc.
-    const stepModels = Object.entries(this.subModels)
-      .filter(([key, model]) => {
-        const isGrid = model instanceof FormGridModel;
-        if (!isGrid) return false;
-        if (isConfigMode) return true;
-        const items = model.subModels.items as any;
-        return items && items.length > 0;
-      })
-      .sort(([keyA, modelA], [keyB, modelB]) => {
-        // Try to sort by some index if possible, otherwise by key
-        return keyA.localeCompare(keyB);
-      })
-      .map(([key, model]) => model);
+    // Get all non-empty grid submodels (or all grids in config mode) sorted in step order
+    const stepModels = getOrderedStepGrids(this, isConfigMode);
 
     const [currentStep, setCurrentStep] = useState(0);
+    useReapplyLinkageOnStepChange(this, currentStep);
     const stepsCount = stepModels.length;
 
     const nextStep = async () => {
@@ -238,6 +232,8 @@ MultiStepCreateFormModel.define({
   sort: 351, // After CreateFormModel (350)
 });
 
+registerMultiStepFormActions(MultiStepCreateFormModel);
+
 export class MultiStepEditFormModel extends EditFormModel {
   constructor(options: any) {
     super(options);
@@ -272,19 +268,10 @@ export class MultiStepEditFormModel extends EditFormModel {
     const disableRuntimeActions = !isConfigMode && !hasAvailableData;
     const { heightMode, height } = this.decoratorProps;
 
-    const stepModels = Object.entries(this.subModels)
-      .filter(([key, model]) => {
-        if (!(model instanceof FormGridModel)) return false;
-        if (isConfigMode) return true;
-        const items = model.subModels.items as any;
-        return items && items.length > 0;
-      })
-      .sort(([keyA, modelA], [keyB, modelB]) => {
-        return keyA.localeCompare(keyB);
-      })
-      .map(([key, model]) => model);
+    const stepModels = getOrderedStepGrids(this, isConfigMode);
 
     const [currentStep, setCurrentStep] = useState(0);
+    useReapplyLinkageOnStepChange(this, currentStep);
     const stepsCount = stepModels.length;
 
     const nextStep = async () => {
@@ -466,5 +453,7 @@ MultiStepEditFormModel.define({
   },
   sort: 341, // After EditFormModel (340)
 });
+
+registerMultiStepFormActions(MultiStepEditFormModel);
 
 
